@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Hub7WA">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#25d366"/><stop offset="1" stop-color="#128c7e"/></linearGradient></defs>
+  <path d="M64 6C32 6 8 29 8 59c0 11 3 21 9 30L10 120l32-9c7 3 14 5 22 5 32 0 56-23 56-53S96 6 64 6z" fill="url(#g)"/>
+  <text x="65" y="68" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="46" font-weight="800" fill="#fff" letter-spacing="-1">H7</text>
+  <text x="65" y="93" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="18" font-weight="700" fill="#fff" fill-opacity="0.9" letter-spacing="2">WA</text>
+</svg>
