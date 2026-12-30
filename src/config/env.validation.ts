@@ -373,6 +373,7 @@ export function validateEnv(config: EnvConfig): EnvConfig {
     'DATABASE_CONNECTION_TIMEOUT_MS',
     'REDIS_CONNECT_TIMEOUT_MS',
     'MAX_CONCURRENT_SESSIONS', // 0 = unlimited
+    'SESSION_QR_TIMEOUT_MINUTES', // 0 = never
     'WEBHOOK_DISPATCH_MAX_QUEUED',
     'STATS_CACHE_TTL_MS', // 0 = memo disabled
     'WEBHOOK_MAX_PER_SESSION', // 0 = unlimited

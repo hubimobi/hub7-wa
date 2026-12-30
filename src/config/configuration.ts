@@ -289,6 +289,8 @@ export default () => ({
     // 0 = unlimited/backwards-compatible. Set to a positive integer to cap concurrently running or
     // initializing WhatsApp engines, which protects memory/Chromium-constrained deployments.
     maxConcurrent: parseInt(process.env.MAX_CONCURRENT_SESSIONS || '0', 10),
+    // 0 = never. Minutes a session may show an unscanned QR before it is stopped (see SessionLivenessWatchdog).
+    qrTimeoutMinutes: parseInt(process.env.SESSION_QR_TIMEOUT_MINUTES || '0', 10),
   },
 
   // Webhook configuration

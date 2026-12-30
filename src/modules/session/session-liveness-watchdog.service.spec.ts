@@ -475,4 +475,70 @@ describe('SessionLivenessWatchdog', () => {
       expect(deadCb).not.toHaveBeenCalled();
     });
   });
+
+  describe('unscanned QR', () => {
+    const TIMEOUT = 10 * 60_000;
+    let stopSession: jest.Mock;
+    const asEngine = (engine: FakeEngine): IWhatsAppEngine => engine as unknown as IWhatsAppEngine;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      stopSession = jest.fn((id: string) => Promise.resolve(engines.delete(id)));
+      watchdog.start(onDead, undefined, { timeoutMs: TIMEOUT, stop: stopSession });
+    });
+
+    afterEach(() => jest.useRealTimers());
+
+    it('stops a session once its QR went unscanned for the whole time, and only then', async () => {
+      engines.set('s1', asEngine(engineOf(EngineStatus.QR_READY)));
+      await watchdog.tick();
+      jest.setSystemTime(Date.now() + TIMEOUT - 1);
+      await watchdog.tick();
+      expect(stopSession).not.toHaveBeenCalled();
+
+      jest.setSystemTime(Date.now() + 1);
+      await watchdog.tick();
+      expect(stopSession).toHaveBeenCalledTimes(1);
+      expect(stopSession).toHaveBeenCalledWith('s1');
+    });
+
+    it('never stops a session that was linked, however long ago its QR was shown', async () => {
+      const engine = engineOf(EngineStatus.QR_READY);
+      engines.set('s1', asEngine(engine));
+      await watchdog.tick();
+      engine.getStatus.mockReturnValue(EngineStatus.READY);
+      jest.setSystemTime(Date.now() + 2 * TIMEOUT);
+      await watchdog.tick();
+      expect(stopSession).not.toHaveBeenCalled();
+    });
+
+    it('gives a session started again the full time', async () => {
+      engines.set('s1', asEngine(engineOf(EngineStatus.QR_READY)));
+      await watchdog.tick();
+      engines.set('s1', asEngine(engineOf(EngineStatus.QR_READY)));
+      jest.setSystemTime(Date.now() + TIMEOUT);
+      await watchdog.tick();
+      expect(stopSession).not.toHaveBeenCalled();
+    });
+
+    it('tries again on the next tick when the stop failed', async () => {
+      stopSession.mockRejectedValueOnce(new Error('database down'));
+      engines.set('s1', asEngine(engineOf(EngineStatus.QR_READY)));
+      await watchdog.tick();
+      jest.setSystemTime(Date.now() + TIMEOUT);
+      await watchdog.tick();
+      await watchdog.tick();
+      expect(stopSession).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves the QR up when no policy is set', async () => {
+      watchdog.stop();
+      watchdog.start(onDead);
+      engines.set('s1', asEngine(engineOf(EngineStatus.QR_READY)));
+      await watchdog.tick();
+      jest.setSystemTime(Date.now() + 100 * TIMEOUT);
+      await watchdog.tick();
+      expect(stopSession).not.toHaveBeenCalled();
+    });
+  });
 });
