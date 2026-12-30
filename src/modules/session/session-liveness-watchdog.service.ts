@@ -23,6 +23,11 @@ export class SessionLivenessWatchdog {
   private readonly failures = new Map<string, number>();
   private timer: NodeJS.Timeout | null = null;
 
+  /** The engine of each session waiting for its QR to be scanned, and when it was first seen waiting. */
+  private readonly waitingForScan = new Map<string, { engine: IWhatsAppEngine; since: number }>();
+  /** Stops a session nobody linked in time. Null when SESSION_QR_TIMEOUT_MINUTES is 0. */
+  private unscanned: UnscannedQrPolicy | null = null;
+
   /** Invoked when a session has failed enough consecutive probes to be treated as disconnected. */
   private onDead: (id: string, engine: IWhatsAppEngine, reason: string) => Promise<void> = () => Promise.resolve();
 
@@ -37,12 +42,15 @@ export class SessionLivenessWatchdog {
    *
    * @param onDead Called after MAX_FAILURES consecutive failures, to treat the session exactly like
    *   an engine-reported disconnect.
+   * @param unscanned When given, a session whose engine shows a QR for `timeoutMs` is handed to `stop`.
    */
   start(
     onDead: (id: string, engine: IWhatsAppEngine, reason: string) => Promise<void>,
     intervalMs = SESSION_WATCHDOG_INTERVAL_MS,
+    unscanned: UnscannedQrPolicy | null = null,
   ): void {
     this.onDead = onDead;
+    this.unscanned = unscanned;
     if (this.timer) return;
     this.timer = setInterval(() => {
       // allSettled inside the tick keeps a failing session from ever throwing into the timer.
@@ -59,6 +67,7 @@ export class SessionLivenessWatchdog {
       this.timer = null;
     }
     this.failures.clear();
+    this.waitingForScan.clear();
   }
 
   /** Forget a session's accrued failures (e.g. it just reported ready). */
@@ -73,7 +82,53 @@ export class SessionLivenessWatchdog {
     if (this.shutdownService?.isShuttingDown()) {
       return;
     }
-    await Promise.allSettled([...this.engines].map(([id, engine]) => this.probe(id, engine)));
+    await Promise.allSettled([
+      ...[...this.engines].map(([id, engine]) => this.probe(id, engine)),
+      this.stopUnscanned(),
+    ]);
+  }
+
+  /**
+   * Stop the sessions that have shown a QR for longer than the policy allows. On whatsapp-web.js each one keeps a
+   * whole browser open, renewing the code for as long as nobody scans it, inside the memory the linked sessions
+   * share. The wait belongs to one engine: a session stopped and started again gets the full time anew.
+   */
+  private async stopUnscanned(): Promise<void> {
+    const policy = this.unscanned;
+    if (!policy) return;
+    const now = Date.now();
+    for (const [id, waiting] of this.waitingForScan) {
+      if (!this.engines.isLive(id, waiting.engine)) this.waitingForScan.delete(id);
+    }
+    const expired: string[] = [];
+    for (const [id, engine] of this.engines) {
+      if (engine.getStatus() !== EngineStatus.QR_READY) {
+        this.waitingForScan.delete(id);
+        continue;
+      }
+      const waiting = this.waitingForScan.get(id);
+      if (!waiting) this.waitingForScan.set(id, { engine, since: now });
+      else if (now - waiting.since >= policy.timeoutMs) expired.push(id);
+    }
+    await Promise.allSettled(
+      expired.map(async id => {
+        this.logger.warn('Nobody scanned the QR in time; stopping the session to free its engine', {
+          sessionId: id,
+          timeoutMs: policy.timeoutMs,
+          action: 'qr_unscanned_stop',
+        });
+        try {
+          await policy.stop(id);
+        } catch (error) {
+          // Still waiting on the next tick if the stop took nothing down, which tries again.
+          this.logger.warn('Could not stop a session whose QR nobody scanned', {
+            sessionId: id,
+            error: error instanceof Error ? error.message : String(error),
+            action: 'qr_unscanned_stop_failed',
+          });
+        }
+      }),
+    );
   }
 
   /**
@@ -208,6 +263,12 @@ export class SessionLivenessWatchdog {
     });
     await this.onDead(id, engine, 'liveness probe failed (watchdog)');
   }
+}
+
+/** How long an unscanned QR may keep its engine running, and the verb that takes the session down. */
+export interface UnscannedQrPolicy {
+  timeoutMs: number;
+  stop: (id: string) => Promise<unknown>;
 }
 
 /**

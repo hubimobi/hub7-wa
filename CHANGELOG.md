@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Sessions: `SESSION_QR_TIMEOUT_MINUTES` stops a session whose QR nobody scans within that many minutes, freeing the browser it keeps open on whatsapp-web.js. Off by default (`0`).
+
 ### Fixed
 
 - whatsapp-web.js: resolve the MMS media type via `WAWebMmsMediaTypes.getMsgMediaType` (with `mediaData.type`, `interactiveHeader.mediaType`, and `mimetype` fallbacks) before calling `downloadAndMaybeDecrypt`, fixing inbound media downloads on WhatsApp Business `interactive` messages and other composite media types ([#2312](https://github.com/rmyndharis/OpenWA/issues/2312)). Thanks @robbie-thompson for the report.

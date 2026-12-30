@@ -350,7 +350,13 @@ export class SessionService implements OnModuleDestroy, OnModuleInit, OnApplicat
     // be started via the API at any time), so it can't sit behind the auto-start early-return below.
     // The watchdog owns the probe cadence and failure counting; a session it proves dead comes
     // back through the same disconnect path an engine-reported drop uses.
-    this.watchdog.start((id, engine, reason) => this.engineLifecycle.handleEngineDisconnected(id, engine, reason));
+    const qrTimeoutMinutes = this.configService?.get<number>('sessions.qrTimeoutMinutes') ?? 0;
+    this.watchdog.start(
+      (id, engine, reason) => this.engineLifecycle.handleEngineDisconnected(id, engine, reason),
+      undefined,
+      // The operator's own stop, so the session stays down until an explicit start.
+      qrTimeoutMinutes > 0 ? { timeoutMs: qrTimeoutMinutes * 60_000, stop: id => this.stop(id) } : null,
+    );
     // A session this node has lost belongs to a peer now, which is free to start its own engine.
     // Leaving ours running would put two engines on one WhatsApp account — the thing the claim
     // exists to prevent — so the engine goes down. stopOrphanEngines is the right verb: it tears
