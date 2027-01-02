@@ -85,6 +85,17 @@ if (process.env.MCP_ENABLED === 'true') {
   );
 }
 
+// Official WhatsApp Cloud API (Meta) connector. OFF unless CLOUD_API_ENABLED=true, so an existing
+// deployment is unchanged and never loads whatsapp-api-js. When on, its env is validated at boot
+// (see src/modules/cloud-api/cloud-api.config.ts) and a missing credential stops the start.
+const cloudApiModules: Array<Type | DynamicModule> = [];
+if (process.env.CLOUD_API_ENABLED === 'true') {
+  type CloudApiModuleFile = typeof import('./modules/cloud-api/cloud-api.module');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { CloudApiModule } = require('./modules/cloud-api/cloud-api.module') as CloudApiModuleFile;
+  cloudApiModules.push(CloudApiModule);
+}
+
 // Serve the bundled dashboard SPA from this same NestJS process/port when a build is
 // present (the production image copies dashboard/dist in). In local dev the build is
 // absent, so this stays inert and the Vite dev server (:2886) handles the UI. Opt out
@@ -317,6 +328,7 @@ if (dashboardServingEnabled && dashboardBuildPresent) {
     IntegrationModule, // Integration Fabric: @Public provider-webhook ingress + fast-ack pipeline
     ...searchModules, // Global message search (opt-out via SEARCH_ENABLED=false; default ON)
     ...mcpModules, // MCP Streamable-HTTP server (opt-in via MCP_ENABLED=true)
+    ...cloudApiModules, // Official WhatsApp Cloud API connector (opt-in via CLOUD_API_ENABLED=true)
     ...serveStaticModules, // Bundled dashboard SPA (production single-port setup)
   ],
   // Runs after every DataSource has initialized (they initialize eagerly in their provider

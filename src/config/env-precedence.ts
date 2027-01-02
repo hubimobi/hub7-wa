@@ -23,6 +23,16 @@
  */
 export const BLANK_SHADOWED_ENV_KEYS: string[] = [
   'ENGINE_TYPE',
+  // Official WhatsApp Cloud API connector (src/modules/cloud-api), opt-in.
+  'CLOUD_API_ENABLED',
+  'CLOUD_API_TOKEN',
+  'CLOUD_API_PHONE_NUMBER_ID',
+  'CLOUD_API_WABA_ID',
+  'CLOUD_API_APP_SECRET',
+  'CLOUD_API_WEBHOOK_VERIFY_TOKEN',
+  'CLOUD_API_GRAPH_VERSION',
+  'CLOUD_API_FORWARD_URL',
+  'CLOUD_API_INBOX_SIZE',
   // Inbound-media knobs. Not dashboard-managed, but every blank compose forward must be cleared or
   // the empty value shadows .env / data/.env.generated — which is why the gate above requires an
   // entry for each one.

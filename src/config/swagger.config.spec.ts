@@ -226,6 +226,7 @@ describe('documentErrorResponses', () => {
 describe('PUBLIC_PATHS drift guard', () => {
   const EXPECTED_PUBLIC_CONTROLLERS = [
     'src/modules/auth/browser-session.controller.ts',
+    'src/modules/cloud-api/cloud-api-webhook.controller.ts',
     'src/modules/health/health.controller.ts',
     'src/modules/infra/infra-status.controller.ts',
     'src/modules/integration/ingress.controller.ts',
